@@ -857,7 +857,11 @@ def transcribe(media: Path, out_dir: Path, language: str | None) -> tuple[str, s
     command = [engine.program, str(media), *engine.options, str(out_dir)]
     if language and engine.name == "whisper":  # Parakeet takes no language option
         command += ["--language", language]
-    run(command, capture_output=True, text=True, check=True)
+    # Whisper prints each segment as it goes; on a Windows console set to a code page such as
+    # cp1252, a script that page lacks (Hindi, Chinese...) makes the print fail before the JSON
+    # is written. UTF-8 output keeps every language.
+    run(command, capture_output=True, text=True, check=True, encoding="utf-8", errors="replace",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"})
     result = json.loads((out_dir / f"{media.stem}.json").read_text(encoding="utf-8"))
     return str(result.get("text", "")).strip(), result.get("language") or language, engine.name
 
