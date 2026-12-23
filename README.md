@@ -2,7 +2,7 @@
 
 Your saved posts are a graveyard. Graveyard Killer turns them into a Library in your own Notion, Google Drive or Obsidian. Share a post from your phone, and your computer later watches it, reads what it says and files it. When something you saved is worth doing this week, such as a concert date or a recipe for the weekend, Claude messages you with an offer, and does nothing until you say yes. It needs no server and no API keys.
 
-**Status: early release (0.12.1).** Tested with Claude on Android and on a Mac. A tester ran the Worker end to end on Windows 11 ([#1](https://github.com/andreadorizza/graveyard-killer/issues/1)). iPhone and Linux should work the same way but are untested. The Library lives in Notion, in Google Drive (since 0.5.0) or, new in 0.12.0, in an Obsidian vault; saving to Drive or Obsidian from an iPhone is untested. New in 0.11.0, with no paid Claude plan, [Codex](#codex) runs the daily run in the ChatGPT desktop app, on any ChatGPT plan, and [OpenCode](#opencode) runs it on a free model; both are tested on a Mac only.
+**Status: early release (0.12.2).** Tested with Claude on Android and on a Mac. A tester ran the Worker end to end on Windows 11 ([#1](https://github.com/andreadorizza/graveyard-killer/issues/1)). iPhone and Linux should work the same way but are untested. The Library lives in Notion, in Google Drive (since 0.5.0) or, new in 0.12.0, in an Obsidian vault; saving to Drive or Obsidian from an iPhone is untested. New in 0.11.0, with no paid Claude plan, [Codex](#codex) runs the daily run in the ChatGPT desktop app, on any ChatGPT plan, and [OpenCode](#opencode) runs it on a free model; both are tested on a Mac only.
 
 ## Pick your setup
 
@@ -84,13 +84,13 @@ Then:
    ```
 
    It downloads the skills, adds Notion and opens Notion in your browser to sign in.
-2. Quit and reopen OpenCode, and type `Set up Graveyard Killer` in a new chat. Setup works as in Claude. It schedules the daily run with your computer's scheduler: on a Mac it runs when the computer is awake, whether or not OpenCode is open, and a run missed while it slept happens when it wakes.
+2. Quit and reopen OpenCode, and type `Set up Graveyard Killer` in a new chat. Setup works as in Claude. It schedules the daily run with your computer's scheduler: on a Mac it runs when the computer is awake, whether or not OpenCode is open, and a run missed while it slept happens when it wakes. Pick a time when you are usually at the computer: at night, a sleeping Mac wakes only for a few seconds at a time, which starts the run and then cuts it off.
 
 What is different from Claude:
 
 - **Pings** come as a notification on your computer, or not at all: OpenCode has no email connector. The whole message waits in the run's chat in OpenCode, in the `graveyard-killer` folder in your home folder. Answer it there.
 - **Your phone.** Save through Notion's share menu, which needs no Claude. This route installs Graveyard Killer's skills in OpenCode only, so a chat in the Claude app, free plan included, does not have them: it cannot be counted on to file a post you share to it, find what you saved or answer a Ping by its number. Claude's free plan has the Notion connector and lets you [upload a skill](https://support.claude.com/en/articles/12512180-use-skills-in-claude), but Graveyard Killer is untested there.
-- **Free models are free "for a limited time"**, as OpenCode says. They also have a usage limit that OpenCode does not show. In the tests, DeepSeek and GLM-5.3-Flash Free, the second model, reached it together after about 75 minutes of back-to-back runs, and stayed blocked for more than an hour and a half. So the second model does not help then: the run shows a notification, and the next run reads what it left. The second model takes over when the first goes for good; then you pick a new one.
+- **Free models are free "for a limited time"**, as OpenCode says. They also have a usage limit that OpenCode does not show. In the tests, DeepSeek reached it after about 75 minutes of back-to-back runs, and stayed blocked for more than an hour and a half, while Hy4 flash Free, the second model, still answered. Another day both were blocked at the same time. The second model takes over when the first is blocked or goes for good, if it still answers. When both fail, the run shows a notification, and the next run reads what it left.
 - **Updates**: tell OpenCode "update Graveyard Killer".
 - Untested: Windows, Linux, OpenCode's desktop app and OpenCode 2.x. The tests used OpenCode 1.19.5 in a terminal on a Mac.
 

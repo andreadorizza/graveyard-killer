@@ -74,6 +74,12 @@ SILENCE_LIMIT = 75 * 60
 LOG_FLAGS = ["--print-logs", "--log-level", "ERROR"]
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")  # line breaks and the like: never inside a job's settings
 MODEL_ERROR = re.compile(r'message="stream error".*?error\.error="([^"]*)"')
+# A model OpenCode no longer offers: its event says only "Unexpected server error", its log says which one.
+MODEL_GONE = re.compile(r'error="(ProviderModelNotFoundError: [^"]*)"')
+# Every Worker run reads the Library first, with a tool of the MCP server that opencode_config names "notion".
+LIBRARY_TOOL = "notion_"
+NO_LIBRARY = ("the run could not read the Library in Notion: if OpenCode is signed out of Notion, "
+              "run `opencode mcp auth notion`")
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 TIME = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
 # schedule.md's scheduled prompt, word for word: a test checks that the two agree.
@@ -789,7 +795,7 @@ def install(args: argparse.Namespace) -> dict[str, Any]:
         raise Refused(f"The time {args.time!r} is not HH:MM, such as 13:00.")
     for model in filter(None, (args.model, args.fallback_model)):
         if "/" not in model:
-            raise Refused(f"The model {model!r} needs its provider, such as opencode/glm-5.3-flash-free.")
+            raise Refused(f"The model {model!r} needs its provider, such as opencode/deepseek-v4.1-flash-free.")
     if not re.match(r"^https?://\S+$", args.library):
         raise Refused(f"The Library link {args.library!r} is not a web link.")
     for option in ("name", "folder", "library", "title", "alert", "model", "fallback_model"):
@@ -961,6 +967,8 @@ def run_model(job: Job, model: str, env: dict[str, str], log: Log) -> Outcome:
     threading.Thread(target=watch, daemon=True).start()
     outcome = Outcome(False)
     error: str | None = None
+    gone: str | None = None
+    read_library = False
     assert process.stdout is not None
     try:
         for line in process.stdout:
@@ -974,6 +982,9 @@ def run_model(job: Job, model: str, env: dict[str, str], log: Log) -> Outcome:
                 if found:  # the model refused: OpenCode would wait forever, so stop it
                     error = found.group(1)
                     process.kill()
+                found = MODEL_GONE.search(line)
+                if found:
+                    gone = found.group(1)
                 continue
             if not isinstance(event, dict):
                 continue
@@ -984,6 +995,9 @@ def run_model(job: Job, model: str, env: dict[str, str], log: Log) -> Outcome:
                 log.write("text", part["text"])
             elif event.get("type") == "tool_use":
                 log.write("tool", describe_tool(part))
+                if (str(part.get("tool")).startswith(LIBRARY_TOOL)
+                        and (part.get("state") or {}).get("status") == "completed"):
+                    read_library = True
             elif event.get("type") == "error":
                 details = event.get("error") or {}
                 error = f"{details.get('name', 'error')}: {(details.get('data') or {}).get('message', '')}".strip()
@@ -992,6 +1006,7 @@ def run_model(job: Job, model: str, env: dict[str, str], log: Log) -> Outcome:
     finally:
         timer.cancel()
         done.set()
+    error = gone or error
     if timed_out.is_set():
         outcome.reason, outcome.timed_out = f"stopped after {RUN_TIME_LIMIT // 60} minutes", True
     elif silent.is_set():
@@ -1000,6 +1015,8 @@ def run_model(job: Job, model: str, env: dict[str, str], log: Log) -> Outcome:
         outcome.reason = error or f"OpenCode exited with {process.returncode}"
     elif error or outcome.ping is None:
         outcome.reason = error or "the run ended with no final message"
+    elif not read_library:  # it ends with a message that says so, which is no tidy-up
+        outcome.reason = NO_LIBRARY
     else:
         outcome.ok = True
     log.write("end", f"{model}: {'done' if outcome.ok else outcome.reason}"
@@ -1028,12 +1045,19 @@ def run(folder: Path) -> Outcome:
     started = datetime.now().isoformat(timespec="seconds")
     outcome = Outcome(False, "no model")
     tried: list[str] = []
+    reasons: list[str] = []
     try:
         for model in filter(None, (job.model, job.fallback_model)):
             tried.append(model)
             outcome = run_model(job, model, env, log)
-            if outcome.ok or outcome.timed_out:
+            if outcome.ok:
                 break
+            if outcome.reason not in reasons:
+                reasons.append(outcome.reason)
+            if outcome.timed_out:
+                break
+        if not outcome.ok and reasons:  # every model's, since the last one's can hide what to fix
+            outcome.reason = "; ".join(reasons)
     finally:
         log.close()
     (folder / LAST_RUN).write_text(json.dumps({
@@ -1217,7 +1241,7 @@ def main() -> None:
     install_parser = commands.add_parser("install")
     install_parser.add_argument("--time", required=True, help="HH:MM, local time")
     install_parser.add_argument("--days", help="such as mon,wed; every day when left out")
-    install_parser.add_argument("--model", required=True, help="provider/model, such as opencode/glm-5.3-flash-free")
+    install_parser.add_argument("--model", required=True, help="provider/model, such as opencode/deepseek-v4.1-flash-free")
     install_parser.add_argument("--fallback-model", help="tried once when the model fails")
     install_parser.add_argument("--folder", required=True, help="the run folder")
     install_parser.add_argument("--library", required=True, help="the Library link")

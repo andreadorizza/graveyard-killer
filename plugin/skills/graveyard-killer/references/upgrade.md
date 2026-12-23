@@ -45,6 +45,10 @@ Do every step whose version is newer than the Library's Version, or every step w
 
 - **Obsidian.** Setup can now make a Library in an Obsidian vault ([library-obsidian.md](library-obsidian.md)). A Notion or Google Drive Library has nothing to change, so ask nothing of the user.
 
+### 0.12.2
+
+- **OpenCode's second model.** GLM-5.3-Flash Free is gone from OpenCode, so a job that names it has no second model. Only when this Worker run's own folder holds a `schedule.json` that names `opencode/glm-5.3-flash-free`: ask the user to say "update my Graveyard Killer schedule" in an OpenCode chat, which installs the job again with today's models ([opencode.md](opencode.md#schedule-the-worker)). Otherwise ask nothing.
+
 ## Every upgrade
 
 Last, whatever the Library's Version:

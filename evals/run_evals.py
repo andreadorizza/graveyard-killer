@@ -9,7 +9,7 @@ Usage:
 session. `prompt` runs any message against the test Library, for example to seed it.
 
 The agent is `claude` (`claude -p`, the default), `opencode` (`opencode run`, Notion only),
-which needs `--model`, such as `opencode/glm-5.3-flash-free`, or `codex` (`codex exec`, Notion
+which needs `--model`, such as `opencode/hy4-flash-free`, or `codex` (`codex exec`, Notion
 only), whose `--model` defaults to the scheduled task's, gpt-6-luna. `--opencode-bin`, or
 OPENCODE_BIN, names another OpenCode command; `--codex-bin`, or CODEX_BIN, another Codex.
 
@@ -681,7 +681,7 @@ def main() -> None:
     if agent == "opencode" and app not in OPENCODE_APPS:
         sys.exit("OpenCode runs against the Notion test Library only: the free route is Notion only (ADR-0007).")
     if agent == "opencode" and "/" not in model:
-        sys.exit("OpenCode needs --model <provider/model>, such as opencode/glm-5.3-flash-free.")
+        sys.exit("OpenCode needs --model <provider/model>, such as opencode/hy4-flash-free.")
     if agent == "codex":
         if app not in CODEX_APPS:
             sys.exit("Codex runs against the Notion test Library only (ADR-0008).")

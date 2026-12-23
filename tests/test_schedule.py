@@ -26,8 +26,8 @@ sys.path.insert(0, str(SCRIPTS))
 import schedule  # noqa: E402
 
 FAKE_OPENCODE = Path(__file__).parent / "fakes/fake_opencode.py"
-MODEL = "opencode/glm-5.3-flash-free"
-FALLBACK = "opencode/deepseek-v4.1-flash-free"
+MODEL = "opencode/deepseek-v4.1-flash-free"
+FALLBACK = "opencode/hy4-flash-free"
 # A link with characters a shell or a scheduler would change, and a folder with a space and a %.
 LIBRARY = "https://app.notion.com/p/41af4b208c4081c2?v=1&x=$HOME"
 TASK = "{http://schemas.microsoft.com/windows/2004/02/mit/task}"
@@ -391,6 +391,11 @@ def text_event(text: str) -> dict[str, Any]:
     return {"type": "text", "sessionID": "ses_1", "part": {"type": "text", "text": text}}
 
 
+def library_event(status: str = "completed") -> dict[str, Any]:
+    return {"type": "tool_use", "sessionID": "ses_1",
+            "part": {"type": "tool", "tool": "notion_notion-fetch", "state": {"status": status}}}
+
+
 def error_event(message: str) -> dict[str, Any]:
     return {"type": "error", "sessionID": "ses_1", "error": {"name": "UnknownError", "data": {"message": message}}}
 
@@ -469,7 +474,7 @@ def test_a_model_that_fails_hands_the_run_to_the_fallback_once(
 ) -> None:
     outcome, calls, alerts = worker_run([
         {"events": [error_event("Unexpected server error.")], "exit": 1},
-        {"events": [text_event("Fatto.")]},
+        {"events": [library_event(), text_event("Fatto.")]},
     ])
 
     assert outcome.ok
@@ -480,8 +485,48 @@ def test_a_model_that_fails_hands_the_run_to_the_fallback_once(
 def test_a_run_with_no_final_message_counts_as_failed(
     worker_run: Callable[..., tuple[schedule.Outcome, list[dict[str, Any]], Calls]],
 ) -> None:
-    outcome, calls, _ = worker_run([{"events": []}, {"events": [text_event("Fatto.")]}])
+    outcome, calls, _ = worker_run([{"events": []}, {"events": [library_event(), text_event("Fatto.")]}])
     assert outcome.ok and len(calls) == 2
+
+
+@pytest.mark.parametrize("events", [[], [library_event("error")]])
+def test_a_run_that_never_read_the_library_counts_as_failed(
+    worker_run: Callable[..., tuple[schedule.Outcome, list[dict[str, Any]], Calls]], folder: Path,
+    events: list[dict[str, Any]],
+) -> None:
+    ping = "Non sono riuscito a leggere la tua Libreria su Notion."
+    outcome, calls, alerts = worker_run([{"events": [*events, text_event(ping)]}])
+
+    assert not outcome.ok and len(calls) == 2 and len(alerts) == 1
+    assert "opencode mcp auth notion" in alerts[0][3]
+    last = json.loads((folder / "last-run.json").read_text())
+    assert not last["ok"] and last["ping"] == ping and "could not read the Library" in last["reason"]
+
+
+# OpenCode 1.19.6, 2026-12-23: the log names the missing model, and the event hides it.
+MODEL_GONE = ('timestamp=2026-12-22T19:27:55.672Z level=ERROR run=c61cf250 message=failed ref=err_539384b8 '
+              'error="ProviderModelNotFoundError: Model not found: opencode/hy4-flash-free. Did you mean: x?"')
+
+
+def test_a_model_opencode_no_longer_offers_is_named_in_the_reason(
+    worker_run: Callable[..., tuple[schedule.Outcome, list[dict[str, Any]], Calls]],
+) -> None:
+    outcome, _, [alert] = worker_run([{"events": [MODEL_GONE, error_event("Unexpected server error.")], "exit": 1}])
+    assert not outcome.ok
+    assert outcome.reason.startswith("ProviderModelNotFoundError: Model not found: opencode/hy4-flash-free")
+    assert "Model not found: opencode/hy4-flash-free" in alert[3]
+
+
+def test_when_the_models_fail_for_different_reasons_both_are_told(
+    worker_run: Callable[..., tuple[schedule.Outcome, list[dict[str, Any]], Calls]], folder: Path
+) -> None:
+    _, _, [alert] = worker_run([
+        {"events": [text_event("Non riesco a leggere la Libreria.")]},
+        {"events": [MODEL_GONE, error_event("Unexpected server error.")], "exit": 1},
+    ])
+    reason = json.loads((folder / "last-run.json").read_text())["reason"]
+    for told in (reason, alert[3]):
+        assert "could not read the Library" in told and "Model not found: opencode/hy4-flash-free" in told
 
 
 def test_when_every_model_fails_a_notification_says_so(
@@ -512,7 +557,7 @@ def test_a_run_past_its_time_limit_is_stopped_and_not_retried(
 def test_lines_that_are_not_events_are_logged_as_they_are(
     worker_run: Callable[..., tuple[schedule.Outcome, list[dict[str, Any]], Calls]], folder: Path
 ) -> None:
-    worker_run([{"events": ["Error: something odd", text_event("Fatto.")]}], fallback=None)
+    worker_run([{"events": ["Error: something odd", library_event(), text_event("Fatto.")]}], fallback=None)
     assert "  output   Error: something odd\n" in (folder / "worker.log").read_text()
 
 
@@ -524,7 +569,7 @@ def test_the_log_moves_aside_past_its_limit(
     folder.mkdir(parents=True)
     (folder / "worker.log").write_text("an older run\n" * 50)
 
-    worker_run([{"events": [text_event("Fatto.")]}])
+    worker_run([{"events": [library_event(), text_event("Fatto.")]}])
 
     assert (folder / "worker.log.1").read_text() == "an older run\n" * 50
     assert "an older run" not in (folder / "worker.log").read_text()
@@ -552,7 +597,7 @@ def test_install_keeps_opencode_s_log_options_only_when_it_lists_them(
 def test_a_run_sets_pwd_to_the_run_folder(
     worker_run: Callable[..., tuple[schedule.Outcome, list[dict[str, Any]], Calls]], folder: Path
 ) -> None:
-    _, [call], _ = worker_run([{"events": [text_event("Fatto.")]}])
+    _, [call], _ = worker_run([{"events": [library_event(), text_event("Fatto.")]}])
     assert call["pwd"] == str(folder)  # OpenCode 1.19 takes its project folder from PWD
 
 
@@ -567,7 +612,7 @@ def test_a_model_error_in_opencode_s_log_stops_the_run_and_hands_it_to_the_fallb
     started = time.monotonic()
     outcome, calls, alerts = worker_run([
         {"events": [FREE_LIMIT], "sleep": 60},  # OpenCode 1.19 waits forever after this error
-        {"events": [text_event("Fatto.")]},
+        {"events": [library_event(), text_event("Fatto.")]},
     ])
 
     assert time.monotonic() - started < 30

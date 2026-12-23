@@ -79,12 +79,12 @@ If a live read differs from its recording in kind, author, duration or the trans
 The free route runs the Worker in OpenCode ([ADR-0007](../docs/adr/0007-a-free-worker-in-opencode.md)), so the runner can run any eval there instead of in `claude -p`, against the Notion test Library only:
 
 ```
-python3 evals/run_evals.py --agent opencode --model opencode/glm-5.3-flash-free notion worker 1 3 12
-python3 evals/run_evals.py --agent opencode --model opencode/glm-5.3-flash-free notion resume worker-12 "sì, sempre"
+python3 evals/run_evals.py --agent opencode --model opencode/hy4-flash-free notion worker 1 3 12
+python3 evals/run_evals.py --agent opencode --model opencode/hy4-flash-free notion resume worker-12 "sì, sempre"
 ```
 
 - **Before the first run,** sign OpenCode in to Notion once: `opencode mcp auth notion`. The sign-in lives in OpenCode's data folder, which the runner leaves as it is.
-- **The model** is `provider/model`. `opencode models opencode` lists the Zen models; the free ones end in `-free`. The free route uses `opencode/glm-5.3-flash-free` and `opencode/deepseek-v4.1-flash-free`, the two that keep no data and train on nothing.
+- **The model** is `provider/model`. `opencode models opencode` lists the Zen models; the free ones end in `-free`. The free route uses `opencode/deepseek-v4.1-flash-free` and `opencode/hy4-flash-free`, two that keep no data and train on nothing.
 - **Another OpenCode,** such as a 2.x build, goes in `--opencode-bin` or `OPENCODE_BIN`. The runner is tested on OpenCode 1.19.5.
 
 Each eval runs in a fresh `opencode run --auto --format json -m <model>`, in a run folder outside the repo that holds the test pointer in `AGENTS.md` and an `opencode.json`. This branch's skills sit next to the run folder, outside it as a user's installed skills are, registered with `skills.paths` in a folder that is not hidden: OpenCode 1.19's glob finds nothing under `.agents`.
