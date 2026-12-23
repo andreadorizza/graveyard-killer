@@ -456,6 +456,19 @@ def test_photos_and_carousels_are_read_with_yt_dlp_alone(
     assert run.called("gallery-dl") == []
 
 
+def test_a_carousel_of_more_than_ten_slides_keeps_every_slide(
+    post: Callable[..., Run], media: dict[str, Path]
+) -> None:
+    # A real 11-slide carousel (cover and 10 cards, 2026-12-18) lost its last card at 10.
+    slides_12 = [str(media[f"slide{i % 3 + 1}"]) for i in range(12)]
+    scenario = {"yt-dlp": [NO_VIDEO, {**carousel_images(media), "images": slides_12}]}
+
+    run = post("read", CAROUSEL, scenario=scenario)
+
+    assert run.output["kind"] == "photos"
+    assert len(run.output["keyframes"]) == 12
+
+
 def test_gallery_dl_reads_the_photos_yt_dlp_cannot(post: Callable[..., Run], media: dict[str, Path]) -> None:
     scenario = {"yt-dlp": [NO_VIDEO, {"json": {"id": "DAbc123xyz"}}], "gallery-dl": [slides(media)]}
 
